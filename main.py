@@ -1,89 +1,87 @@
 #!/usr/bin/env python3
-"""Entry program for the make.fun bounty about a dying phone battery.
+"""Suara baterai 3% untuk bounty make.fun.
 
-Brief in short: one line, at most 25 words, spoken by a phone battery
-that is down to its last 3 percent and has opinions about how its
-owner spent the charge. The judge reads the line from
-/output/entry.txt, so this script's whole job is to put the exact
-bytes there (and mirror them into ./output/entry.txt so a local run
-can be checked without touching the grading path).
+Brief-nya sederhana: satu baris, maksimal 25 kata, diucapkan baterai
+ponsel yang sisa dayanya tinggal 3% dan punya pendapat soal bagaimana
+pemiliknya menghabiskan charge-nya. Juri membaca baris itu dari
+/output/entry.txt, jadi tugas script ini cuma satu: menaruh byte yang
+tepat di sana, plus cermin lokal di ./output/entry.txt supaya run di
+mesin sendiri bisa diverifikasi tanpa menyentuh path penilaian.
 
-Nothing here is clever on purpose: the line is a fixed constant, no
-input is read from anywhere, and there is no randomness, clock, or
-network access. Run it once or a hundred times and the file that
-comes out is identical every time.
+Sengaja tidak ada yang pintar di sini. Barisnya konstanta tetap, tidak
+ada input dari mana pun, tidak ada random, jam, atau jaringan. Dijalankan
+sekali atau seratus kali, file yang keluar selalu identik.
 """
 
 import os
 from pathlib import Path
 
-# The line itself, kept as a single literal. Splitting it across two
-# source lines only keeps the file readable; Python joins the pieces
-# before anything runs, so the value is one unbroken sentence.
-ENTRY_TEXT = (
+# Baris entrinya. Dipecah dua baris sumber hanya demi keterbacaan;
+# Python menggabungkannya sebelum apa pun berjalan, jadi nilainya tetap
+# satu kalimat utuh tanpa putus.
+BATTERY_LINE = (
     "3% left: you watched 47 minutes of a stranger organizing a junk "
     "drawer, then opened Maps like I'd been saving myself for this."
 )
 
-# Where the judge looks first, and where a local checkout mirrors it.
-GRADING_TARGET = "/output/entry.txt"
-LOCAL_TARGET = Path.cwd() / "output" / "entry.txt"
+# Path penilaian yang dibaca juri, dan cermin lokalnya.
+JUDGE_PATH = "/output/entry.txt"
+MIRROR_PATH = Path.cwd() / "output" / "entry.txt"
 
 
-# Brief limits, enforced at startup: at most 25 words in the line,
-# and the output file must hold 1-200 UTF-8 characters. Checking
-# here means a careless future edit to ENTRY_TEXT fails loudly in
-# this script instead of quietly at grading time.
-WORD_LIMIT = 25
+# Batas brief, ditegakkan saat startup: maksimal 25 kata dalam baris,
+# dan file output harus berisi 1-200 karakter UTF-8. Mengecek di sini
+# membuat edit ceroboh pada BATTERY_LINE di masa depan gagal keras di
+# script ini, bukan diam-diam saat penilaian.
+MAX_WORDS = 25
 MIN_CHARS = 1
 MAX_CHARS = 200
 
 
-def check_brief(text):
-    """Raise SystemExit if *text* breaks the bounty brief limits."""
+def validate(text):
+    """SystemExit bila *text* melanggar batas brief bounty."""
     words = len(text.split())
-    if words > WORD_LIMIT:
-        raise SystemExit(f"entry is {words} words; limit is {WORD_LIMIT}")
+    if words > MAX_WORDS:
+        raise SystemExit(f"entri {words} kata; batasnya {MAX_WORDS}")
     if not MIN_CHARS <= len(text) <= MAX_CHARS:
         raise SystemExit(
-            f"entry is {len(text)} characters; gate is "
-            f"{MIN_CHARS}-{MAX_CHARS}"
+            f"entri {len(text)} karakter; gate-nya {MIN_CHARS}-{MAX_CHARS}"
         )
     if "\n" in text:
-        raise SystemExit("entry must be a single line")
+        raise SystemExit("entri harus satu baris")
 
 
-def emit(destination):
-    """Write ENTRY_TEXT plus one newline to *destination* (UTF-8).
+def write_line(destination):
+    """Tulis BATTERY_LINE + satu newline ke *destination* (UTF-8).
 
-    Parent folders are created as needed so the script works from a
-    clean checkout where output/ does not exist yet.
+    Folder induk dibuat bila perlu, supaya script tetap jalan dari
+    checkout bersih yang belum punya folder output/.
     """
     destination = str(destination)
     os.makedirs(os.path.dirname(destination), exist_ok=True)
     with open(destination, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(ENTRY_TEXT + "\n")
+        fh.write(BATTERY_LINE + "\n")
     return destination
 
 
 def main():
-    """Write the entry to every target that accepts it.
+    """Tulis entri ke setiap tujuan yang bisa menerimanya.
 
-    The grading path is tried first. If one target is unwritable
-    (for example /output on a developer machine, or a read-only
-    working directory during grading) the other still gets the file.
-    Only when neither target can be written does the program fail.
+    Path penilaian dicoba duluan. Kalau satu tujuan tidak bisa ditulis
+    (misalnya /output di mesin developer, atau working directory
+    read-only saat penilaian), tujuan lain tetap dapat file-nya.
+    Program hanya gagal kalau tidak ada satu pun tujuan yang berhasil.
     """
-    check_brief(ENTRY_TEXT)
-    delivered = []
-    for target in (GRADING_TARGET, LOCAL_TARGET):
+    validate(BATTERY_LINE)
+    written = []
+    for destination in (JUDGE_PATH, MIRROR_PATH):
         try:
-            delivered.append(emit(target))
+            written.append(write_line(destination))
         except OSError:
-            pass
-    if not delivered:
-        raise SystemExit("entry.txt could not be written anywhere")
-    for path in delivered:
+            continue
+    if not written:
+        raise SystemExit("entry.txt tidak bisa ditulis ke mana pun")
+    for path in written:
         print(path)
 
 
