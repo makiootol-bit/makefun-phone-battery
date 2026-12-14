@@ -12,6 +12,7 @@ every run produces byte-identical output.
 """
 
 import os
+from pathlib import Path
 
 # The entry line. Kept as one literal so the exact bytes the judge
 # reads are visible here and never assembled at runtime.
@@ -22,6 +23,20 @@ BATTERY_LINE = (
 
 GRADING_PATH = "/output/entry.txt"
 
+# Bounty rule: one line of 25 words or fewer. Checked at startup so a
+# future edit to the line can never silently break the brief.
+MAX_WORDS = 25
+
+
+def validate_line(line):
+    """Fail fast if `line` breaks the bounty's word limit."""
+    word_count = len(line.split())
+    if word_count > MAX_WORDS:
+        raise SystemExit(
+            f"entry line is {word_count} words; limit is {MAX_WORDS}"
+        )
+    return word_count
+
 
 def write_line(path):
     """Write the entry line plus a trailing newline to `path`."""
@@ -31,7 +46,9 @@ def write_line(path):
 
 
 def main():
-    local_path = os.path.join(os.getcwd(), "output", "entry.txt")
+    """Validate the line, then write it to every reachable output path."""
+    validate_line(BATTERY_LINE)
+    local_path = str(Path.cwd() / "output" / "entry.txt")
     written = []
     # Grading path first; the local mirror is best-effort so a
     # read-only working directory never fails the graded write.
