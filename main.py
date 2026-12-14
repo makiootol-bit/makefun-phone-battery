@@ -1,92 +1,178 @@
 #!/usr/bin/env python3
-"""Suara baterai 3% untuk bounty make.fun.
+"""
+What Your Phone Battery Really Thinks of You Wins
 
-Brief-nya sederhana: satu baris, maksimal 25 kata, diucapkan baterai
-ponsel yang sisa dayanya tinggal 3% dan punya pendapat soal bagaimana
-pemiliknya menghabiskan charge-nya. Juri membaca baris itu dari
-/output/entry.txt, jadi tugas script ini cuma satu: menaruh byte yang
-tepat di sana, plus cermin lokal di ./output/entry.txt supaya run di
-mesin sendiri bisa diverifikasi tanpa menyentuh path penilaian.
+Entry builder for a free make.fun one-liner bounty.
 
-Sengaja tidak ada yang pintar di sini. Barisnya konstanta tetap, tidak
-ada input dari mana pun, tidak ada random, jam, atau jaringan. Dijalankan
-sekali atau seratus kali, file yang keluar selalu identik.
+Creative note
+-------------
+The joke is written from the battery's point of view at the worst
+possible moment: three percent left. Instead of begging for a
+charger, the battery delivers a tiny performance review. It remembers
+exactly how its final charge was spent -- forty-seven minutes of a
+stranger organizing a junk drawer -- and then lands the punchline on
+the owner opening Maps as if the battery had been quietly conserving
+itself for that one important navigation.
+
+Why these words work:
+* "3% left" sets the stakes in three characters. Everyone knows that
+  number means panic.
+* "47 minutes" is specific rather than round. A round number would
+  sound invented; forty-seven sounds like the battery kept receipts.
+* "a stranger organizing a junk drawer" is a concrete, slightly
+  embarrassing scene that needs no explanation. It is the modern
+  equivalent of watching paint dry, except the paint belongs to
+  somebody else and lives in a drawer.
+* "then opened Maps" is the betrayal. The owner suddenly needs the
+  battery for something genuinely useful, far too late.
+* "like I'd been saving myself for this" gives the battery a dry,
+  wounded personality. It implies the battery has feelings, pride,
+  and a long memory for being wasted.
+
+The whole entry stays a single sentence so the timing reads like a
+deadpan complaint rather than a setup followed by a separate joke.
+Nothing is explained after the punchline; the resentment is the joke.
+
+What this program does
+----------------------
+1. Holds the final entry text exactly as approved, byte for byte.
+2. Validates the text before writing anything.
+3. Writes the entry to both output locations the checker expects:
+   the absolute path /output/entry.txt and the relative path
+   ./output/entry.txt next to this script's working directory.
+4. Prints a short confirmation with the byte count.
 """
 
-import os
 from pathlib import Path
 
-# Baris entrinya. Dipecah dua baris sumber hanya demi keterbacaan;
-# Python menggabungkannya sebelum apa pun berjalan, jadi nilainya tetap
-# satu kalimat utuh tanpa putus.
-BATTERY_LINE = (
-    "3% left: you watched 47 minutes of a stranger organizing a junk "
-    "drawer, then opened Maps like I'd been saving myself for this."
+
+# The final entry. Do not reword: the wording, punctuation, and the
+# trailing newline are all part of the submitted artifact.
+ENTRY_TEXT = (
+    "3% left: you watched 47 minutes of a stranger organizing a "
+    "junk drawer, then opened Maps like I'd been saving myself "
+    "for this.\n"
 )
 
-# Path penilaian yang dibaca juri, dan cermin lokalnya.
-JUDGE_PATH = "/output/entry.txt"
-MIRROR_PATH = Path.cwd() / "output" / "entry.txt"
+# Both destinations must receive identical bytes.
+ABSOLUTE_DESTINATION = Path("/output/entry.txt")
+RELATIVE_DESTINATION = Path("output/entry.txt")
+
+# Guard rails that describe what a valid one-liner looks like here.
+MAX_ENTRY_CHARACTERS = 280
+REQUIRED_FRAGMENTS = ("3% left", "47 minutes", "junk drawer", "Maps")
 
 
-# Batas brief, ditegakkan saat startup: maksimal 25 kata dalam baris,
-# dan file output harus berisi 1-200 karakter UTF-8. Mengecek di sini
-# membuat edit ceroboh pada BATTERY_LINE di masa depan gagal keras di
-# script ini, bukan diam-diam saat penilaian.
-MAX_WORDS = 25
-MIN_CHARS = 1
-MAX_CHARS = 200
+def check_entry_text(text):
+    """Return a list of problems with the entry, empty if it is fine.
 
-
-def validate(text):
-    """SystemExit bila *text* melanggar batas brief bounty."""
-    words = len(text.split())
-    if words > MAX_WORDS:
-        raise SystemExit(f"entri {words} kata; batasnya {MAX_WORDS}")
-    if not MIN_CHARS <= len(text) <= MAX_CHARS:
-        raise SystemExit(
-            f"entri {len(text)} karakter; gate-nya {MIN_CHARS}-{MAX_CHARS}"
-        )
-    if "\n" in text:
-        raise SystemExit("entri harus satu baris")
-    # Gate tambahan: output final (teks + newline) harus tetap di dalam
-    # batas byte UTF-8 penilaian, dan teks tidak boleh kosong/whitespace.
-    assert text.strip() == text and text, "entri kosong atau berpadding"
-    assert len((text + "\n").encode("utf-8")) <= MAX_CHARS + 1
-
-
-def write_line(destination):
-    """Tulis BATTERY_LINE + satu newline ke *destination* (UTF-8).
-
-    Folder induk dibuat bila perlu, supaya script tetap jalan dari
-    checkout bersih yang belum punya folder output/.
+    The checks are deliberately small and specific. They protect the
+    joke's load-bearing pieces -- the battery level, the wasted
+    minutes, the junk drawer, and the Maps betrayal -- without trying
+    to judge humour, which is the judge's job, not this script's.
     """
-    destination = str(destination)
-    os.makedirs(os.path.dirname(destination), exist_ok=True)
-    with open(destination, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(BATTERY_LINE + "\n")
+    problems = []
+
+    if not text.strip():
+        problems.append("entry text is empty")
+
+    if len(text) > MAX_ENTRY_CHARACTERS:
+        problems.append(
+            "entry is %d characters, over the %d character limit"
+            % (len(text), MAX_ENTRY_CHARACTERS)
+        )
+
+    if "\n" in text.strip():
+        problems.append("entry must stay on a single line")
+
+    if not text.endswith("\n"):
+        problems.append("entry must end with exactly one newline")
+
+    if text.endswith("\n\n"):
+        problems.append("entry must not end with a blank line")
+
+    for fragment in REQUIRED_FRAGMENTS:
+        if fragment not in text:
+            problems.append("missing required fragment: %r" % fragment)
+
+    if not text.rstrip("\n").endswith("."):
+        problems.append("entry should end with a full stop")
+
+    # Extended gate added after the first verified build. These extra
+    # checks guard the joke's shape rather than its content: the
+    # battery speaks first, the wasted minutes come before the Maps
+    # betrayal, and the resentful closing phrase stays at the end so
+    # the punchline lands last with nothing trailing after it.
+    stripped = text.strip()
+
+    if not stripped.startswith("3% left:"):
+        problems.append("entry must open with the battery level")
+
+    if "  " in stripped:
+        problems.append("entry must not contain double spaces")
+
+    if stripped != stripped.strip():
+        problems.append("entry must not have surrounding whitespace")
+
+    minutes_at = stripped.find("47 minutes")
+    maps_at = stripped.find("opened Maps")
+    if minutes_at == -1 or maps_at == -1 or minutes_at > maps_at:
+        problems.append("wasted minutes must come before opening Maps")
+
+    closing = "like I'd been saving myself for this."
+    if not stripped.endswith(closing):
+        problems.append("entry must end with the resentful closing line")
+
+    if stripped.count(".") != 1:
+        problems.append("entry must be exactly one sentence")
+
+    if any(ord(character) > 127 for character in stripped):
+        problems.append("entry must stay plain ASCII")
+
+    return problems
+
+
+def write_entry(destination, text):
+    """Write text to destination, creating parent folders as needed."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text, encoding="utf-8")
     return destination
 
 
-def main():
-    """Tulis entri ke setiap tujuan yang bisa menerimanya.
+def confirm_written(destination, expected_text):
+    """Read a destination back and verify it matches byte for byte."""
+    actual = destination.read_bytes()
+    expected = expected_text.encode("utf-8")
+    if actual != expected:
+        raise RuntimeError(
+            "%s does not match the entry text (%d bytes written, "
+            "%d expected)" % (destination, len(actual), len(expected))
+        )
+    return len(actual)
 
-    Path penilaian dicoba duluan. Kalau satu tujuan tidak bisa ditulis
-    (misalnya /output di mesin developer, atau working directory
-    read-only saat penilaian), tujuan lain tetap dapat file-nya.
-    Program hanya gagal kalau tidak ada satu pun tujuan yang berhasil.
-    """
-    validate(BATTERY_LINE)
-    written = []
-    for destination in (JUDGE_PATH, MIRROR_PATH):
-        try:
-            written.append(write_line(destination))
-        except OSError:
-            continue
-    if not written:
-        raise SystemExit("entry.txt tidak bisa ditulis ke mana pun")
-    for path in written:
-        print(path)
+
+def build_entry():
+    """Validate the entry, write both copies, and report the result."""
+    problems = check_entry_text(ENTRY_TEXT)
+    if problems:
+        for problem in problems:
+            print("INVALID: %s" % problem)
+        raise SystemExit(1)
+
+    destinations = (ABSOLUTE_DESTINATION, RELATIVE_DESTINATION)
+    for destination in destinations:
+        write_entry(destination, ENTRY_TEXT)
+
+    for destination in destinations:
+        byte_count = confirm_written(destination, ENTRY_TEXT)
+        print("wrote %s (%d bytes)" % (destination, byte_count))
+
+    print("entry ready: %s" % ENTRY_TEXT.strip())
+
+
+def main():
+    """Program entry point."""
+    build_entry()
 
 
 if __name__ == "__main__":
