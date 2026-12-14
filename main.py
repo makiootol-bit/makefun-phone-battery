@@ -49,6 +49,10 @@ def validate(text):
         )
     if "\n" in text:
         raise SystemExit("entri harus satu baris")
+    # Gate tambahan: output final (teks + newline) harus tetap di dalam
+    # batas byte UTF-8 penilaian, dan teks tidak boleh kosong/whitespace.
+    assert text.strip() == text and text, "entri kosong atau berpadding"
+    assert len((text + "\n").encode("utf-8")) <= MAX_CHARS + 1
 
 
 def write_line(destination):
